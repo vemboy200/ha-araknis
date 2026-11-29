@@ -8,6 +8,11 @@
     "@vemboy200"
   ],
   "config_flow": true,
+  "dhcp": [
+    {
+      "registered_devices": true
+    }
+  ],
   "documentation": "https://github.com/vemboy200/ha-araknis",
   "integration_type": "device",
   "iot_class": "local_polling",

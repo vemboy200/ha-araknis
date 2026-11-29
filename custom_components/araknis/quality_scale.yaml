@@ -55,9 +55,12 @@ rules:
   discovery-update-info:
     status: done
     comment: |
-      Switches: SSDP updates the host of a known switch, matched by the MAC in
-      its UDN. Routers: their mDNS advertisement carries no MAC or other ID,
-      so a router that moved to a new address can't be matched to its entry.
+      PoE switches: SSDP updates the host of a known switch, matched by the
+      MAC in its UDN. Any switch already set up, AN-110s included: DHCP
+      (registered_devices) updates the host when it gets a new address.
+      Routers: their mDNS advertisement carries no MAC or other ID, and they
+      are the DHCP server rather than a client, so a router that moved to a
+      new address can't be matched to its entry; reconfigure covers that.
   discovery: done
   docs-data-update: done
   docs-examples: todo

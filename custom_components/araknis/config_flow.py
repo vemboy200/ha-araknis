@@ -11,6 +11,7 @@ from homeassistant.config_entries import ConfigFlow, ConfigFlowResult
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.device_registry import format_mac
+from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
 from homeassistant.helpers.service_info.ssdp import (
     ATTR_UPNP_DEVICE_TYPE,
     ATTR_UPNP_UDN,
@@ -137,6 +138,22 @@ class AraknisConfigFlow(ConfigFlow, domain=DOMAIN):
         # The device type is urn:<model>:device:Switch:1.
         model = discovery_info.upnp[ATTR_UPNP_DEVICE_TYPE].split(":")[1]
         self.context["title_placeholders"] = {"name": f"{model} ({host})"}
+        return await self.async_step_discovery_confirm()
+
+    async def async_step_dhcp(
+        self, discovery_info: DhcpServiceInfo
+    ) -> ConfigFlowResult:
+        """Handle a known device asking for an address over DHCP.
+
+        The manifest only matches devices already in the device registry, so
+        this mostly updates the address of a device that got a new one.
+        """
+        await self.async_set_unique_id(format_mac(discovery_info.macaddress))
+        self._abort_if_unique_id_configured(updates={CONF_HOST: discovery_info.ip})
+        self._host = discovery_info.ip
+        self.context["title_placeholders"] = {
+            "name": f"{discovery_info.hostname or 'Araknis'} ({discovery_info.ip})"
+        }
         return await self.async_step_discovery_confirm()
 
     async def async_step_zeroconf(

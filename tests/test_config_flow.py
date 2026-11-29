@@ -5,10 +5,16 @@ from __future__ import annotations
 from ipaddress import ip_address
 from typing import Any
 
-from homeassistant.config_entries import SOURCE_SSDP, SOURCE_USER, SOURCE_ZEROCONF
+from homeassistant.config_entries import (
+    SOURCE_DHCP,
+    SOURCE_SSDP,
+    SOURCE_USER,
+    SOURCE_ZEROCONF,
+)
 from homeassistant.const import CONF_HOST, CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import HomeAssistant
 from homeassistant.data_entry_flow import FlowResultType
+from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
 from homeassistant.helpers.service_info.ssdp import (
     ATTR_UPNP_DEVICE_TYPE,
     ATTR_UPNP_SERIAL,
@@ -30,6 +36,7 @@ from .conftest import (
     ROUTER_MAC,
     SWITCH_ENTRY_DATA,
     USER_INPUT,
+    WEB_SMART_MAC,
     endpoint,
 )
 
@@ -369,3 +376,41 @@ async def test_zeroconf_discovery_already_configured(
     )
     assert result["type"] is FlowResultType.ABORT
     assert result["reason"] == "already_configured"
+
+
+def dhcp_info(mac: str, ip: str = "192.0.2.11") -> DhcpServiceInfo:
+    """Return what Home Assistant sees of a device's DHCP request."""
+    return DhcpServiceInfo(
+        ip=ip, hostname="AN-110-SW-16", macaddress=mac.replace(":", "")
+    )
+
+
+async def test_dhcp_updates_host(
+    hass: HomeAssistant, web_smart_config_entry: MockConfigEntry
+) -> None:
+    """Test a known switch that got a new address over DHCP is followed."""
+    web_smart_config_entry.add_to_hass(hass)
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_DHCP}, data=dhcp_info(WEB_SMART_MAC)
+    )
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "already_configured"
+    assert web_smart_config_entry.data[CONF_HOST] == "192.0.2.11"
+
+
+async def test_dhcp_unknown_device(
+    hass: HomeAssistant, mock_switch: AiohttpClientMocker
+) -> None:
+    """Test a device without an entry is offered for setup with its login."""
+    result = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": SOURCE_DHCP}, data=dhcp_info(MAC, HOST)
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["step_id"] == "discovery_confirm"
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {CONF_USERNAME: "admin", CONF_PASSWORD: "secret"}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    assert result["data"] == SWITCH_ENTRY_DATA
+    assert result["result"].unique_id == MAC
