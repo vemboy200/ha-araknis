@@ -3,7 +3,8 @@
     "abort": {
       "already_configured": "[%key:common::config_flow::abort::already_configured_device%]",
       "reauth_successful": "[%key:common::config_flow::abort::reauth_successful%]",
-      "wrong_device": "These details belong to a different device than the one being reauthenticated."
+      "reconfigure_successful": "[%key:common::config_flow::abort::reconfigure_successful%]",
+      "wrong_device": "These details belong to a different device than the one being changed."
     },
     "error": {
       "cannot_connect": "[%key:common::config_flow::error::cannot_connect%]",
@@ -35,6 +36,19 @@
         },
         "description": "The device at {host} rejected the login. Repeated failed logins can lock the account, so Home Assistant waits 5 minutes after each rejected attempt.",
         "title": "[%key:common::config_flow::title::reauth%]"
+      },
+      "reconfigure": {
+        "data": {
+          "host": "[%key:common::config_flow::data::host%]",
+          "password": "[%key:common::config_flow::data::password%]",
+          "username": "[%key:common::config_flow::data::username%]"
+        },
+        "data_description": {
+          "host": "The IP address or hostname of the switch or router.",
+          "password": "The password for the device's web interface.",
+          "username": "The username for the device's web interface."
+        },
+        "description": "Change the address or login of this device, for example after it got a new IP address."
       },
       "user": {
         "data": {

@@ -215,3 +215,34 @@ class AraknisConfigFlow(ConfigFlow, domain=DOMAIN):
             description_placeholders={"host": entry.data[CONF_HOST]},
             errors=errors,
         )
+
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Change the device's address or login, such as after a new IP address."""
+        errors: dict[str, str] = {}
+        entry = self._get_reconfigure_entry()
+        if user_input is not None:
+            info, errors = await self._async_try_login(
+                user_input[CONF_HOST],
+                user_input[CONF_USERNAME],
+                user_input[CONF_PASSWORD],
+            )
+            if info:
+                await self.async_set_unique_id(format_mac(info.mac))
+                self._abort_if_unique_id_mismatch(reason="wrong_device")
+                return self.async_update_reload_and_abort(
+                    entry, data_updates=user_input
+                )
+        return self.async_show_form(
+            step_id="reconfigure",
+            data_schema=self.add_suggested_values_to_schema(
+                USER_SCHEMA,
+                user_input
+                or {
+                    CONF_HOST: entry.data[CONF_HOST],
+                    CONF_USERNAME: entry.data[CONF_USERNAME],
+                },
+            ),
+            errors=errors,
+        )

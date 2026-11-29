@@ -205,6 +205,62 @@ async def test_reauth_rejected(
     assert result["errors"] == {"base": "invalid_auth"}
 
 
+async def test_reconfigure(
+    hass: HomeAssistant,
+    mock_switch: AiohttpClientMocker,
+    mock_config_entry: MockConfigEntry,
+) -> None:
+    """Test moving a switch to a new address."""
+    mock_config_entry.add_to_hass(hass)
+    result = await mock_config_entry.start_reconfigure_flow(hass)
+    assert result["step_id"] == "reconfigure"
+    assert suggested_username(result) == "admin"
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {**USER_INPUT, CONF_HOST: "192.0.2.11"}
+    )
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "reconfigure_successful"
+    assert mock_config_entry.data == {**SWITCH_ENTRY_DATA, CONF_HOST: "192.0.2.11"}
+
+
+@pytest.mark.parametrize("login_result", [1])
+async def test_reconfigure_rejected(
+    hass: HomeAssistant,
+    mock_switch: AiohttpClientMocker,
+    mock_config_entry: MockConfigEntry,
+) -> None:
+    """Test a rejected login during reconfigure shows an error."""
+    mock_config_entry.add_to_hass(hass)
+    result = await mock_config_entry.start_reconfigure_flow(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {**USER_INPUT, CONF_HOST: "192.0.2.11"}
+    )
+    assert result["type"] is FlowResultType.FORM
+    assert result["errors"] == {"base": "invalid_auth"}
+    assert mock_config_entry.data[CONF_HOST] == HOST
+
+
+async def test_reconfigure_wrong_device(
+    hass: HomeAssistant, mock_switch: AiohttpClientMocker
+) -> None:
+    """Test an address that belongs to another device is refused."""
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        unique_id="aa:bb:cc:dd:ee:99",
+        data=SWITCH_ENTRY_DATA,
+        minor_version=2,
+    )
+    entry.add_to_hass(hass)
+    result = await entry.start_reconfigure_flow(hass)
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"], {**USER_INPUT, CONF_HOST: "192.0.2.11"}
+    )
+    assert result["type"] is FlowResultType.ABORT
+    assert result["reason"] == "wrong_device"
+    assert entry.data[CONF_HOST] == HOST
+
+
 def ssdp_info(host: str = HOST) -> SsdpServiceInfo:
     """Return SSDP discovery info as a 210 switch announces itself."""
     return SsdpServiceInfo(
